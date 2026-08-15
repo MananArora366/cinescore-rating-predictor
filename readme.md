@@ -9,6 +9,43 @@ Built on the IMDb Top 1000 dataset.
 
 ---
 
+## 🧰 Tech stack
+
+| | Role |
+| :--- | :--- |
+| **scikit-learn** | Three pipelines — Linear, Ridge, Random Forest — plus the train/test split and metrics |
+| **pandas** | Loading and cleaning the dataset; frequency encoding for director and lead actor |
+| **NumPy** | Numeric work behind the encoding and metrics |
+| **matplotlib** | Predicted-vs-actual plots |
+
+**Why frequency encoding.** Director and lead actor are high-cardinality — a
+thousand films means hundreds of distinct names. One-hot encoding would produce
+more columns than rows and overfit immediately. Replacing each name with how
+often it appears keeps it to one column and carries the signal that actually
+matters: whether this is someone who works a lot.
+
+---
+
+## ▶️ Usage
+
+```bash
+python "IMDB rating and movie prediction sytem.py"
+```
+
+Runs end to end and prints a comparison of the three models:
+
+| Section | What it shows |
+| :--- | :--- |
+| Data prep | Rows loaded, columns kept, encoding applied |
+| Per model | R² and RMSE on the held-out test set |
+| Comparison | The three side by side |
+| Plot | Predicted vs actual rating |
+
+Nothing is interactive and no arguments are needed — the dataset path is fixed
+and the split is seeded, so two runs give the same numbers.
+
+---
+
 ## 🌟 What it does
 
 * 🎯 **Pre-release feature selection** — `Runtime`, `Certificate`, `Director`,
