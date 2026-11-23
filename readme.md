@@ -1,7 +1,8 @@
 # CineScore — Movie Rating Predictor
 
-Compares three regression pipelines that predict a film's IMDb rating from
-**pre-release metadata only** — runtime, certificate, director and lead actor.
+Compares regression pipelines that predict a film's IMDb rating from
+**pre-release metadata only** — runtime, certificate, director, and lead actor —
+benchmarked against a median DummyRegressor baseline.
 No post-release signals such as vote counts or box office are used, so the setup
 mirrors what you would actually know before a film comes out.
 
@@ -13,16 +14,16 @@ Built on the IMDb Top 1000 dataset.
 
 | | Role |
 | :--- | :--- |
-| **scikit-learn** | Three pipelines — Linear, Ridge, Random Forest — plus the train/test split and metrics |
-| **pandas** | Loading and cleaning the dataset; frequency encoding for director and lead actor |
-| **NumPy** | Numeric work behind the encoding and metrics |
-| **matplotlib** | Predicted-vs-actual plots |
+| **scikit-learn** | Linear, Ridge, and Random Forest pipelines, DummyRegressor baseline, train/test split, and metrics |
+| **pandas** | Loading, cleaning, and train-only frequency encoding for director and lead actor |
+| **NumPy** | Numeric arrays and sampling |
+| **matplotlib** | Predicted-vs-actual and model comparison charts |
 
 **Why frequency encoding.** Director and lead actor are high-cardinality — a
 thousand films means hundreds of distinct names. One-hot encoding would produce
-more columns than rows and overfit immediately. Replacing each name with how
-often it appears keeps it to one column and carries the signal that actually
-matters: whether this is someone who works a lot.
+more columns than rows and overfit immediately. Frequencies are fitted strictly
+on the training fold (with zero-frequency imputation for unseen names in the test
+set), capturing relative track record without leaking test set labels or counts.
 
 ---
 
@@ -32,17 +33,17 @@ matters: whether this is someone who works a lot.
 python "IMDB rating and movie prediction sytem.py"
 ```
 
-Runs end to end and prints a comparison of the three models:
+Runs end to end and prints a comparison of the models against the baseline:
 
 | Section | What it shows |
 | :--- | :--- |
-| Data prep | Rows loaded, columns kept, encoding applied |
-| Per model | R² and RMSE on the held-out test set |
-| Comparison | The three side by side |
-| Plot | Predicted vs actual rating |
+| Data prep | Rows split (80/20), train-only frequency encoding applied |
+| Per model | R² and MAE on the held-out test set |
+| Baseline | Comparison with `DummyRegressor(strategy='median')` |
+| Plot | 4-panel comparison including predicted vs actual rating |
 
 Nothing is interactive and no arguments are needed — the dataset path is fixed
-and the split is seeded, so two runs give the same numbers.
+and the split is seeded (`random_state=42`), so runs give reproducible metrics.
 
 ---
 
@@ -51,16 +52,17 @@ and the split is seeded, so two runs give the same numbers.
 * 🎯 **Pre-release feature selection** — `Runtime`, `Certificate`, `Director`,
   `Star1`. Deliberately excludes anything only knowable after release, which
   would leak the target.
-* 🧹 **Preprocessing** — parses `"142 min"` → `142`, handles missing
-  certificates, one-hot encodes `Certificate`.
-* 📈 **Frequency encoding** for `Director` and `Star1`. These are
-  high-cardinality (hundreds of distinct values), so one-hot encoding would
-  create hundreds of sparse columns on only 1,000 rows. Encoding each name by
-  how often it appears captures "star power" in a single numeric feature.
-* ⚙️ **Three pipelines compared** — Ridge (L2, `alpha=1.0`), ordinary Linear
-  Regression, and Random Forest (`n_estimators=100`, `max_depth=5` to limit
-  overfitting).
-* 📊 **Evaluation** — R² and MAE on a held-out 20% test split
+* 🧹 **Leak-free preprocessing** — train/test split is performed *before*
+  computing frequency encodings. Test-set frequencies are mapped from training
+  distributions with a default of 0.0 for directors/actors unseen in training.
+  `Certificate` is one-hot encoded with unseen categories ignored.
+* ⚖️ **Dummy baseline comparison** — benchmarks all models against a
+  `DummyRegressor(strategy='median')` to verify whether features provide
+  genuine predictive signal.
+* ⚙️ **Pipelines compared** — `DummyRegressor(strategy='median')`,
+  ordinary `LinearRegression`, `Ridge` (L2 regularization, `alpha=1.0`), and
+  `RandomForestRegressor` (`n_estimators=100`, `max_depth=5` to prevent overfitting).
+* 📊 **Evaluation** — R² and MAE evaluated on a held-out 20% test split
   (`random_state=42`), plus a worked prediction for a hypothetical film.
 
 ---
@@ -69,30 +71,28 @@ and the split is seeded, so two runs give the same numbers.
 
 | Model | R² | MAE |
 | :--- | ---: | ---: |
-| Linear Regression | 0.056 | 0.204 |
+| Dummy Regressor (Median Baseline) | −0.020 | 0.207 |
+| Random Forest | 0.014 | 0.204 |
 | Ridge Regression | 0.044 | 0.205 |
-| Random Forest | **−0.035** | 0.207 |
+| Linear Regression | 0.059 | 0.201 |
 
-**These are poor R² scores, and that is the interesting part of the project.**
+**What this held-out comparison shows:**
 
-R² measures how much variance the model explains relative to simply predicting
-the mean every time. A negative R² — as Random Forest produces here — means the
-model performs *worse than the mean baseline*.
-
-The cause is the dataset, not the pipeline. The IMDb Top 1000 is pre-filtered to
-highly rated films, so ratings cluster between 7.6 and 9.3. There is very little
-variance to explain, and pre-release metadata explains almost none of the little
-that exists. MAE tells the complementary story: predictions are off by only ~0.2
-rating points on average, which sounds good until you realise that guessing the
-mean does nearly as well.
-
-**The conclusion the project actually supports:** runtime, certificate, director
-and lead actor are weak predictors of rating *within an already-acclaimed set of
-films*. Testing this on a full IMDb sample with genuine rating spread would be
-the natural next step.
-
-Reporting a model that barely beats the baseline, and explaining why, is more
-useful than tuning until a number looks good.
+1. **The baseline sets the benchmark:** Predicting the median training rating
+   for every test film yields an MAE of 0.207 rating points. The learned models
+   achieve MAEs between 0.201 and 0.205 — an improvement of less than 0.007
+   rating points.
+2. **Selection truncation in IMDb Top 1000:** The dataset only contains the top
+   1,000 highest-rated movies on IMDb, with ratings compressed into a narrow
+   window between 7.6 and 9.3 (sample variance $\approx 0.07$). Because low and
+   average films are entirely excluded, the models cannot learn the contrast
+   between a bad film and a masterpiece.
+3. **Pre-release metadata limits:** Within an already-elite sample of films,
+   pre-release signals (runtime, age certificate, director/actor frequency)
+   account for less than 6% of the remaining rating variance.
+4. **Prediction spread is not confidence:** The models can give different
+   point predictions for the same film. Their spread does not estimate a
+   calibrated prediction interval.
 
 ---
 
@@ -102,6 +102,7 @@ useful than tuning until a number looks good.
 CineScore Movie Rating Predictor/
 ├── IMDB rating and movie prediction sytem.py   # Full pipeline
 ├── imdb_top_1000.csv                           # Dataset (1,000 rows)
+├── model_performance_comparison.png            # Saved evaluation plots
 ├── requirements.txt
 └── readme.md
 ```
@@ -117,7 +118,7 @@ python "IMDB rating and movie prediction sytem.py"
 ```
 
 Prints the metrics table, a prediction for a hypothetical film, a list of
-similar films from the dataset, and opens comparison plots.
+similar films from the dataset, and generates comparison plots.
 
 **Dependencies:** pandas, numpy, matplotlib, scikit-learn.
 
@@ -125,15 +126,16 @@ similar films from the dataset, and opens comparison plots.
 
 ## ⚠️ Known limitations
 
-- **Dataset is pre-filtered**, which caps achievable R². See above.
-- **Frequency encoding leaks slightly.** Frequencies are computed over the whole
-  dataset before the train/test split, so test-set rows contribute to their own
-  encodings. Computing them on the training fold only would be more rigorous.
-- **No cross-validation.** A single 80/20 split on 1,000 rows makes metrics
-  sensitive to which rows landed where. K-fold would give a more stable estimate.
-- **No hyperparameter search.** Ridge `alpha` and the forest depth were chosen by
-  hand, not tuned.
-- **Genre is unused**, despite being available and plausibly predictive.
+- **Restricted dataset:** The IMDb Top 1000 contains only highly rated films.
+  These results apply to the held-out films in this sample. A broader dataset
+  would be needed to evaluate performance on typical releases.
+- **No cross-validation:** A single 80/20 split on 1,000 rows makes metrics
+  sensitive to the particular train/test partition. K-fold cross-validation
+  would yield more stable variance estimates.
+- **No hyperparameter tuning:** Ridge $\alpha$ and Random Forest tree parameters
+  were set statically rather than tuned via cross-validated grid search.
+- **Unused modalities:** Film genre, synopsis text embeddings, and production
+  studio were excluded from the baseline feature set.
 
 ---
 
