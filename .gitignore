@@ -10,3 +10,6 @@ __pycache__/
 *.bak
 .idea/
 .vscode/
+
+# Coursework submissions (not for public repo)
+Assessment*.docx
