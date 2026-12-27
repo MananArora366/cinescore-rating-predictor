@@ -99,7 +99,7 @@ and the split is seeded (`random_state=42`), so runs give reproducible metrics.
 ## 📁 Structure
 
 ```text
-CineScore Movie Rating Predictor/
+cinescore-rating-predictor/
 ├── IMDB rating and movie prediction sytem.py   # Full pipeline
 ├── imdb_top_1000.csv                           # Dataset (1,000 rows)
 ├── model_performance_comparison.png            # Saved evaluation plots
@@ -112,7 +112,8 @@ CineScore Movie Rating Predictor/
 ## 🔧 Setup
 
 ```bash
-cd "CineScore Movie Rating Predictor"
+git clone https://github.com/MananArora366/cinescore-rating-predictor.git
+cd cinescore-rating-predictor
 pip install -r requirements.txt
 python "IMDB rating and movie prediction sytem.py"
 ```

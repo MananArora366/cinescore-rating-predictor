@@ -130,7 +130,7 @@ for bar, score in zip(bars2, mae_scores):
     axes[0, 1].text(bar.get_x() + bar.get_width()/2., bar.get_height() + 0.003, f'{score:.4f}', ha='center', va='bottom', fontsize=10)
 
 # Plot 3: Predictions vs Actual (sample of 50 test points)
-sample_idx = np.random.choice(len(y_test), min(50, len(y_test)), replace=False)
+sample_idx = np.random.default_rng(42).choice(len(y_test), min(50, len(y_test)), replace=False)
 for idx, name in enumerate(model_names):
     axes[1, 0].scatter(y_test.iloc[sample_idx], all_predictions[idx][sample_idx], alpha=0.6, s=30, label=name)
 axes[1, 0].plot([y_test.min(), y_test.max()], [y_test.min(), y_test.max()], 'k--', alpha=0.5, label='Perfect Prediction')
